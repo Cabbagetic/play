@@ -26,29 +26,42 @@
   <p id="subtext">Please wait a moment.</p>
 
   <script>
-    async function teleport() {
-      const status = document.getElementById("status");
-      const subtext = document.getElementById("subtext");
+  const status = document.getElementById("status");
+  const subtext = document.getElementById("subtext");
 
-      try {
-        // ?t=Date.now() forces browsers not to use an old cached tunnel link
-        const res = await fetch("./url.json?t=" + Date.now());
-        const data = await res.json();
+  function safeTunnel(u) {
+    try {
+      const x = new URL(u);
+      return x.protocol === "https:" && /^[a-z0-9-]+\.trycloudflare\.com$/.test(x.hostname) ? x.href : null;
+    } catch { return null; }
+  }
 
-        if (data.url && data.url.startsWith("http")) {
-          subtext.innerHTML = `If you aren't redirected, <a href="${data.url}">click here to join</a>.`;
-          window.location.replace(data.url);
-        } else {
-          status.textContent = "🚧 Server is currently offline";
-          subtext.textContent = "Check back soon or ping us on Discord/Matrix!";
-        }
-      } catch (err) {
-        status.textContent = "⚠️ Could not reach teleport coordinates";
-        subtext.textContent = "Try refreshing the page in a few seconds.";
+  async function teleport() {
+    try {
+      const res = await fetch("./url.json?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) throw new Error("bad status");
+      const data = await res.json();
+      const url = safeTunnel(data.url);
+
+      if (url) {
+        subtext.textContent = "If you aren't redirected, ";
+        const a = document.createElement("a");
+        a.href = url;
+        a.textContent = "click here to join";
+        subtext.append(a, ".");
+        window.location.replace(url);
+        return;
       }
+      status.textContent = "🚧 Server is currently offline";
+      subtext.textContent = "Waiting for it to come back... (checking every 10 seconds)";
+    } catch (err) {
+      status.textContent = "⚠️ Could not reach teleport coordinates";
+      subtext.textContent = "Retrying in 10 seconds...";
     }
+    setTimeout(teleport, 10000);
+  }
 
-    teleport();
+  teleport();
   </script>
 </body>
 </html>
